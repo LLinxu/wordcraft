@@ -2105,6 +2105,22 @@ fn a_protected_note_replacing_text_can_be_reviewed_after_reopening() {
 }
 
 #[test]
+fn rejecting_a_note_inserted_inside_a_new_note_returns_the_caret_to_the_body() {
+    let mut s = Session::new(wordcraft_doc::Document::from_text("before after"));
+    let at = Pos::body(0, "before".len());
+    s.set_selection(Selection::caret(at.clone()));
+    s.run("review.trackChanges", &json!({"value":true})).unwrap();
+    s.run("references.footnote", &json!({"text":"outer"})).unwrap();
+    s.run("references.footnote", &json!({"text":"inner"})).unwrap();
+    s.run("review.rejectAll", &json!({})).unwrap();
+    assert_eq!(s.sel.focus, at);
+    assert!(s.doc.shown_stories().contains(&s.sel.focus.story));
+    s.run("review.trackChanges", &json!({"value":false})).unwrap();
+    s.run("text.insert", &json!({"text":"X"})).unwrap();
+    assert_eq!(s.doc.plain_text(StoryRef::Body), "beforeX after");
+}
+
+#[test]
 fn rejecting_one_reference_keeps_the_caret_in_a_still_referenced_note() {
     let mut s = Session::new(wordcraft_doc::Document::from_text("before after"));
     s.run("review.trackChanges", &json!({"value":true})).unwrap();

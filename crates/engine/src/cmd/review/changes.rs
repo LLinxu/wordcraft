@@ -400,10 +400,28 @@ fn remap_after_middle_paragraph(s: &mut Session, story: StoryRef, path: &wordcra
 
 /// Inserting a note takes the caret into it. If resolving revisions removes its last
 /// reference, put the caret at the anchor before remapping offsets and joining paragraphs.
-/// The note's own number is not a reference from another story.
+/// When that anchor lies in another note that loses its last reference too (a note inserted
+/// from inside a note), the caret goes on to that note's anchor, so it ends in a story that stays.
 fn removed_note_anchor(s: &Session, resolution: Resolution<'_>) -> Option<Pos> {
-    let note = s.sel.focus.story;
-    let StoryRef::Part(id) = note else { return None };
+    let mut note = s.sel.focus.story;
+    let mut seen = Vec::new();
+    let mut at = None;
+    while let StoryRef::Part(id) = note {
+        if seen.contains(&id) {
+            break;
+        }
+        seen.push(id);
+        let Some(anchor) = single_removed_note_anchor(s, id, resolution) else { break };
+        note = anchor.story;
+        at = Some(anchor);
+    }
+    at
+}
+
+/// The anchor of note `id` when resolving removes every reference to it from other shown stories.
+/// The note's own number is not a reference from another story.
+fn single_removed_note_anchor(s: &Session, id: u32, resolution: Resolution<'_>) -> Option<Pos> {
+    let note = StoryRef::Part(id);
     if !matches!(s.doc.parts.get(&id)?.kind, super::PartKind::Footnote | super::PartKind::Endnote) {
         return None;
     }
