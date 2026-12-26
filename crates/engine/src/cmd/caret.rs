@@ -43,10 +43,7 @@ pub fn specs() -> Vec<CommandSpec> {
             .key("Mod+Down / Alt+Down")
             .params(EXTEND)
             .pure(),
-        CommandSpec::new("caret.docStart", "Document Start", "Navigation", |s, v| mv(s, v, |s, _| s.doc.start_of(s.sel.focus.story)))
-            .key("Mod+Home")
-            .params(EXTEND)
-            .pure(),
+        CommandSpec::new("caret.docStart", "Document Start", "Navigation", |s, v| mv(s, v, doc_start)).key("Mod+Home").params(EXTEND).pure(),
         CommandSpec::new("caret.docEnd", "Document End", "Navigation", |s, v| mv(s, v, |s, _| s.doc.end_of(s.sel.focus.story)))
             .key("Mod+End")
             .params(EXTEND)
@@ -104,6 +101,15 @@ fn mv(s: &mut Session, v: &Value, f: fn(&mut Session, &Pos) -> Pos) -> CmdResult
     let to = f(s, &from);
     apply(s, to, ext);
     sel_result(s)
+}
+
+fn doc_start(s: &mut Session, from: &Pos) -> Pos {
+    // When the document starts with a repeated table heading, go to its original
+    // occurrence. A header or footer, on the other hand, stays on the current page.
+    if from.story == StoryRef::Body {
+        s.set_page_hint(0);
+    }
+    s.doc.start_of(from.story)
 }
 
 /// Does the caret's paragraph read right to left?
