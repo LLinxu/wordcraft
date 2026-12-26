@@ -844,13 +844,16 @@ impl WordApp {
 
     pub(crate) fn pick_print_pdf(&mut self) -> Result<Value, String> {
         let name = format!("{}.pdf", self.title_stem());
-        let settings = match self.print.pdf_params(crate::printing::printer_name(&self.printing.settings)) {
+        let mut settings = match self.print.pdf_params(crate::printing::printer_name(&self.printing.settings)) {
             Ok(settings) => settings,
             Err(error) => {
                 self.status(error.clone());
                 return Err(error);
             }
         };
+        // Print Markup is a print setting too: keep the choice the dialog opened with, so a
+        // later change can't put tracked changes or comments into a copy asked for without them.
+        settings["markup"] = json!(self.session.prefs.print_markup);
         let req = PickRequest::save("export").file_name(name).suggested_extension("pdf").filter(tl!("PDF"), &["pdf"]);
         match self.ask_file(req, AfterPick::PrintPdf { document: self.session.document_id(), settings }) {
             Asked::Pending => Ok(json!({"pending": "printPdf"})),

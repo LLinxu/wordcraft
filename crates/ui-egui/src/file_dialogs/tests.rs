@@ -1722,6 +1722,35 @@ fn print_to_pdf_asks_for_a_path_and_keeps_the_print_settings() {
     let _ = std::fs::remove_dir_all(dir);
 }
 
+/// The Print Markup choice at the time the dialog opened is the one the PDF is written with.
+#[test]
+fn print_to_pdf_keeps_the_print_markup_choice_it_asked_with() {
+    let (mut a, files) = async_app();
+    a.session.doc.core.created = "2026-01-01T00:00:00Z".into();
+    a.run("review.trackChanges", json!({"value": true})).unwrap();
+    typed(&mut a);
+    let settings = a.print.settings.params();
+    let printed = |a: &WordApp, markup: bool| {
+        let mut with = settings.clone();
+        with["markup"] = json!(markup);
+        a.session.print_pdf(&with).unwrap().0
+    };
+    let (clean, marked) = (printed(&a, false), printed(&a, true));
+    assert_ne!(clean, marked, "the tracked change shows only with Print Markup");
+
+    let dir = scratch("toolbar-print-markup");
+    for (before, after, expected) in [(false, true, &clean), (true, false, &marked)] {
+        let path = dir.join(format!("markup-{before}.pdf"));
+        a.run("file.printMarkup", json!({"value": before})).unwrap();
+        a.run("file.printPdf", json!({})).unwrap();
+        a.run("file.printMarkup", json!({"value": after})).unwrap();
+        answer(&files, Some(path.to_str().unwrap()));
+        a.poll_file_dialog().unwrap().unwrap();
+        assert_eq!(&std::fs::read(&path).unwrap(), expected, "Print Markup {before} when asked, {after} when answered");
+    }
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 #[test]
 fn print_to_pdf_never_prints_a_different_document_after_a_switch() {
     let (mut a, files) = async_app();
